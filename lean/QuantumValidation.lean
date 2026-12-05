@@ -1,5 +1,7 @@
 import QuantumValidation.Bell
 import QuantumValidation.GeneralCircuit
+import QuantumValidation.IRTranslation
+import QuantumValidation.IRTranslationTests
 import QuantumValidation.GeneralProperties
 import QuantumValidation.GeneralUnitarity
 import QuantumValidation.Transpilation
