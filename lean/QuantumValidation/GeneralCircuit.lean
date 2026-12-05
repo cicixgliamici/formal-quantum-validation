@@ -10,8 +10,9 @@ Position zero is the least significant Qiskit qubit. This representation keeps
 bit ordering explicit and avoids unchecked arithmetic conversions.
 
 Connection to the executable pipeline:
-`backend/lean/generator.py` turns checked IR operations into `Gate` constructors
-and exact contract tokens into `State` functions. Generated theorems invoke
+`backend/lean/generator.py` emits source IR operations, target `Gate` constructors,
+and exact contract tokens as `State` functions. `IRTranslation` checks lowering
+and proves that it preserves the source semantics. Generated theorems invoke
 `denote`, which folds `Gate.apply` over the circuit in execution order.
 Lean checks these definitions directly; it does not execute Python or Qiskit.
 `integration_tests/test_gate_semantics.py` supplies Qiskit-observed targets for

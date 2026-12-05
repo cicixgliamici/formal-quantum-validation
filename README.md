@@ -65,6 +65,7 @@ For POSIX setup, see [development](docs/DEVELOPMENT.md#python-environment).
 | Bell, GHZ(3), and two Deutsch-Jozsa targets | Generated Lean and Coq proofs | Four fixed circuits; DJ uses `f = 0` and `f(x0, x1) = x0` |
 | GHZ preparation for every positive register size | Inductive Lean proof | Formal fan-out circuit family |
 | Unitarity and normalization preservation | General Lean proofs | Every circuit in the supported formal language |
+| Checked source IR lowering preserves exact semantics | General Lean compiler proof and generated translation equalities | Typed operation lists; JSON and contract serialization remain trusted |
 | Well-formed Coq circuits compile to well-typed SQIR | Coq preservation theorem | Structural validity, not Python translator correctness |
 | Adjacent equal self-inverse gates cancel | Exact Lean and Coq certificates | `X`, `Z`, `H`, `CNOT`, `SWAP`; one rewrite class |
 

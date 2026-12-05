@@ -69,6 +69,16 @@ before proof generation.
 The command `fqv-verify` accepts arbitrary IR and contract paths. `fqv-bell`
 remains an alias throughout the 0.1 release line.
 
+## Lean abstraction boundary
+
+The Lean state-preparation backend emits both natural-index source operations and
+bounded target gates. `IRTranslation.lean` checks their compilation equality and
+proves semantic preservation for arbitrary accepted operation lists and states.
+Generated clients transfer their target-state result to the source evaluator.
+Python still copies the original JSON and contract into Lean syntax. See
+[verified IR lowering](IR_TRANSLATION.md) for the exact guarantee and remaining
+input boundary.
+
 ## Coq abstraction boundary
 
 `coq/QuantumValidation/Circuit.v` is the shared formal interface used by every

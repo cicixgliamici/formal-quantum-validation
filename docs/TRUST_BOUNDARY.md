@@ -26,7 +26,7 @@ that imported libraries or metaprograms introduce no assumptions.
 - Lean's kernel and the definitions imported from mathlib
 - The mathematical definitions in `QuantumValidation.Circuit`
 - The Qiskit-to-IR extractor
-- The IR-to-Lean translator
+- Python serialization of JSON IR into Lean source operations and contract states
 - The claim that the chosen gate formulas model Qiskit correctly
 - The Python interpreter, Qiskit implementation, operating system, and
   hardware used for executable experiments
@@ -56,9 +56,22 @@ the same convention with a numerical roundoff tolerance; the separate operator
 equivalence report remains explicitly phase-insensitive. Neither report proves
 the Python translator correct.
 
-The generator remains trusted to preserve the meaning of IR and contract
-fields. Its validation and regression tests reduce this risk but do not turn
-the Python generator itself into verified software.
+The generator remains trusted to copy JSON IR and contract fields into Lean
+source syntax. Its validation and regression tests reduce this risk but do not
+turn the Python generator itself into verified software.
+
+Inside Lean, `IRTranslation` defines natural-index source operations and an
+independent source evaluator. Its checked compiler rejects invalid bounds and
+aliased binary operands. `compile_preserves` proves exact semantic preservation
+for every successfully compiled list, register size, and input state. Generated
+state-preparation clients prove their source-to-target compilation equality and
+derive a source-state theorem from the target-state theorem. See
+[verified IR lowering](IR_TRANSLATION.md) for the statement and rejection tests.
+This covers typed operation lowering; JSON parsing, schema/arity checks, positive
+register size, and contract serialization remain outside the verified compiler.
+The separate transpilation certificate generator has not adopted this source
+layer. A consistent error in both emitted representations can still pass, so
+the project does not claim end-to-end verification of the Python translator.
 
 The contract document is a specification, not a certificate. The executable
 checker supplies numerical evidence under its tolerances and trusted runtime.
