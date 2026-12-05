@@ -175,15 +175,30 @@ def _format_gate(operation: CheckedOperation) -> str:
     raise InvalidIrError(f"unsupported gate {gate!r}")
 
 
+def _format_source_operation(operation: CheckedOperation) -> str:
+    """Serialize natural operands separately from the checked target syntax.
+
+    Lean checks the correspondence between these two emitted representations.
+    Python still remains trusted to copy the original JSON into source syntax.
+    """
+
+    if operation.gate == "CNOT":
+        return f".cnot {operation.controls[0]} {operation.targets[0]}"
+    if operation.gate == "SWAP":
+        return f".swap {operation.targets[0]} {operation.targets[1]}"
+    constructor = "identity" if operation.gate == "I" else operation.gate.lower()
+    return f".{constructor} {operation.targets[0]}"
+
+
 def generate_lean_module(
     ir: Mapping[str, Any],
     contract_data: Mapping[str, Any],
 ) -> GeneratedLeanModule:
     """Generate a kernel-checkable obligation from shared source artifacts.
 
-    Generation itself remains trusted Python code. Assurance comes from Lean
-    checking the emitted theorem and from CI detecting drift between committed
-    inputs and generated source.
+    Python remains trusted for JSON-to-source and contract serialization. Lean
+    checks the emitted source-to-target compilation equality and transfers the
+    target theorem through the universally proved compiler preservation result.
     """
 
     checked_ir = check_ir(ir)
@@ -206,6 +221,7 @@ def generate_lean_module(
 
     prefix = _lean_identifier(contract.name)
     circuit_name = f"generated{prefix}Circuit"
+    source_name = f"generated{prefix}Source"
     input_name = f"generated{prefix}Input"
     target_name = f"generated{prefix}Target"
     theorem_name = f"generated{prefix}Correct"
@@ -214,6 +230,10 @@ def generate_lean_module(
     # semantic generator defect, so regression tests compare complete source.
     gates = ", ".join(
         _format_gate(operation)
+        for operation in checked_ir.operations
+    )
+    source_operations = ", ".join(
+        _format_source_operation(operation)
         for operation in checked_ir.operations
     )
     initial_state = _format_state(
@@ -235,7 +255,7 @@ def generate_lean_module(
         for index in range(contract.num_qubits)
     )
 
-    source = f"""import QuantumValidation.GeneralCircuit
+    source = f"""import QuantumValidation.IRTranslation
 
 /-!
 Generated from circuit IR and contract schema version 0.1.
@@ -245,9 +265,18 @@ Regenerate this module instead of editing it by hand.
 namespace QuantumValidation
 namespace General
 
+/-- Source operation syntax; copying JSON into this value remains trusted. -/
+def {source_name} : List IR.Operation :=
+  [{source_operations}]
+
 /-- Gate order is copied from the validated circuit IR. -/
 def {circuit_name} : Circuit {contract.num_qubits} :=
   [{gates}]
+
+/-- Lean checks bounds, distinct operands, and exact translation order. -/
+theorem {circuit_name}Translation :
+    IR.compile {contract.num_qubits} {source_name} = some {circuit_name} := by
+  rfl
 
 /-- Exact input amplitudes in little-endian basis order. -/
 noncomputable def {input_name} : State {contract.num_qubits} :=
@@ -275,6 +304,12 @@ theorem {theorem_name} :
       flipBit,
       {case_names}
     ]
+
+/-- Lift state preparation to the source IR using universal translation soundness. -/
+theorem {theorem_name}Source :
+    IR.evaluate {source_name} {input_name} = {target_name} := by
+  exact IR.source_correct {source_name} {circuit_name}
+    {circuit_name}Translation {input_name} {target_name} {theorem_name}
 
 end General
 end QuantumValidation

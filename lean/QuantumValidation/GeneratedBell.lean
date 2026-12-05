@@ -1,4 +1,4 @@
-import QuantumValidation.GeneralCircuit
+import QuantumValidation.IRTranslation
 
 /-!
 Generated from circuit IR and contract schema version 0.1.
@@ -8,9 +8,18 @@ Regenerate this module instead of editing it by hand.
 namespace QuantumValidation
 namespace General
 
+/-- Source operation syntax; copying JSON into this value remains trusted. -/
+def generatedBellStatePreparationSource : List IR.Operation :=
+  [.h 0, .cnot 0 1]
+
 /-- Gate order is copied from the validated circuit IR. -/
 def generatedBellStatePreparationCircuit : Circuit 2 :=
   [.h 0, .cnot 0 1 (by decide)]
+
+/-- Lean checks bounds, distinct operands, and exact translation order. -/
+theorem generatedBellStatePreparationCircuitTranslation :
+    IR.compile 2 generatedBellStatePreparationSource = some generatedBellStatePreparationCircuit := by
+  rfl
 
 /-- Exact input amplitudes in little-endian basis order. -/
 noncomputable def generatedBellStatePreparationInput : State 2 :=
@@ -38,6 +47,12 @@ theorem generatedBellStatePreparationCorrect :
       flipBit,
       bit0, bit1
     ]
+
+/-- Lift state preparation to the source IR using universal translation soundness. -/
+theorem generatedBellStatePreparationCorrectSource :
+    IR.evaluate generatedBellStatePreparationSource generatedBellStatePreparationInput = generatedBellStatePreparationTarget := by
+  exact IR.source_correct generatedBellStatePreparationSource generatedBellStatePreparationCircuit
+    generatedBellStatePreparationCircuitTranslation generatedBellStatePreparationInput generatedBellStatePreparationTarget generatedBellStatePreparationCorrect
 
 end General
 end QuantumValidation

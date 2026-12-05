@@ -1,4 +1,4 @@
-import QuantumValidation.GeneralCircuit
+import QuantumValidation.IRTranslation
 
 /-!
 Generated from circuit IR and contract schema version 0.1.
@@ -8,9 +8,18 @@ Regenerate this module instead of editing it by hand.
 namespace QuantumValidation
 namespace General
 
+/-- Source operation syntax; copying JSON into this value remains trusted. -/
+def generatedDeutschJozsaTwoBitBalancedSource : List IR.Operation :=
+  [.x 2, .h 0, .h 1, .h 2, .cnot 0 2, .h 0, .h 1]
+
 /-- Gate order is copied from the validated circuit IR. -/
 def generatedDeutschJozsaTwoBitBalancedCircuit : Circuit 3 :=
   [.x 2, .h 0, .h 1, .h 2, .cnot 0 2 (by decide), .h 0, .h 1]
+
+/-- Lean checks bounds, distinct operands, and exact translation order. -/
+theorem generatedDeutschJozsaTwoBitBalancedCircuitTranslation :
+    IR.compile 3 generatedDeutschJozsaTwoBitBalancedSource = some generatedDeutschJozsaTwoBitBalancedCircuit := by
+  rfl
 
 /-- Exact input amplitudes in little-endian basis order. -/
 noncomputable def generatedDeutschJozsaTwoBitBalancedInput : State 3 :=
@@ -38,6 +47,12 @@ theorem generatedDeutschJozsaTwoBitBalancedCorrect :
       flipBit,
       bit0, bit1, bit2
     ]
+
+/-- Lift state preparation to the source IR using universal translation soundness. -/
+theorem generatedDeutschJozsaTwoBitBalancedCorrectSource :
+    IR.evaluate generatedDeutschJozsaTwoBitBalancedSource generatedDeutschJozsaTwoBitBalancedInput = generatedDeutschJozsaTwoBitBalancedTarget := by
+  exact IR.source_correct generatedDeutschJozsaTwoBitBalancedSource generatedDeutschJozsaTwoBitBalancedCircuit
+    generatedDeutschJozsaTwoBitBalancedCircuitTranslation generatedDeutschJozsaTwoBitBalancedInput generatedDeutschJozsaTwoBitBalancedTarget generatedDeutschJozsaTwoBitBalancedCorrect
 
 end General
 end QuantumValidation

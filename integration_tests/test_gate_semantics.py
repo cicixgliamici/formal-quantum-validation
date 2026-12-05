@@ -29,7 +29,7 @@ from fqv.domain.amplitudes import AmplitudeToken, decode_amplitude
 from fqv.frontend.qiskit.extraction import circuit_to_ir
 
 PROJECT_ROOT = Path(__file__).parents[1]
-LEAN_IMPORT = "import QuantumValidation.GeneralCircuit\n"
+LEAN_IMPORT = "import QuantumValidation.IRTranslation\n"
 
 
 def _gate_circuits(num_qubits: int) -> Iterator[QuantumCircuit]:
@@ -123,3 +123,31 @@ def test_lean_rejects_a_mutated_qiskit_target(tmp_path: Path) -> None:
     )
     assert result.returncode != 0
     assert "unsolved goals" in result.stdout, result.stdout + result.stderr
+
+
+@pytest.mark.parametrize("replacement", [
+    "[.cnot 0 1, .h 0]",
+    "[.h 0, .cnot 1 0]",
+    "[.h 0]",
+])
+def test_lean_rejects_a_mismatched_source_translation(
+    replacement: str, tmp_path: Path,
+) -> None:
+    """Keep the valid target proof while corrupting only its source circuit.
+
+    Reordering, reversed CNOT operands, and a dropped gate must fail at the
+    compilation equality, even though the target-state theorem still holds.
+    """
+    circuit = QuantumCircuit(2, name="translation_mutation")
+    circuit.h(0)
+    circuit.cx(0, 1)
+    source = generate_lean_module(circuit_to_ir(circuit), _case_contract(circuit, 0)).source
+    baseline = _run_lean(source, tmp_path / "TranslationBaseline.lean")
+    assert baseline.returncode == 0, baseline.stdout + baseline.stderr
+
+    original = "  [.h 0, .cnot 0 1]\n"
+    assert source.count(original) == 1
+    mutated = source.replace(original, f"  {replacement}\n", 1)
+    result = _run_lean(mutated, tmp_path / "TranslationMutation.lean")
+    assert result.returncode != 0
+    assert "rfl" in result.stdout, result.stdout + result.stderr
