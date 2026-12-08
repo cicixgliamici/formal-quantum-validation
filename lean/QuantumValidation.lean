@@ -6,6 +6,9 @@ import QuantumValidation.GeneralProperties
 import QuantumValidation.GeneralUnitarity
 import QuantumValidation.Transpilation
 import QuantumValidation.ParametricGhz
+import QuantumValidation.Hoare
+import QuantumValidation.HoareExamples
+import QuantumValidation.HoareTests
 import QuantumValidation.Resources
 import QuantumValidation.RewriteChecker
 import QuantumValidation.RewriteCheckerTests

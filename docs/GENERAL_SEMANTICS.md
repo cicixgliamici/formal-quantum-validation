@@ -51,6 +51,11 @@ state after one gate, and `denote`, which uses `List.foldl` to apply every gate
 from left to right. Reading generated correctness theorems as
 `denote circuit input = target` is enough to understand their main claim.
 
+The [pure-state Hoare logic](HOARE_LOGIC.md) builds ordinary state predicates,
+semantic triples, and exact weakest preconditions on these same functions.
+Its gate, composition, and consequence rules have a general soundness proof,
+with Bell and parametric GHZ demonstrations.
+
 ## Gate operands
 
 Single-qubit gates accept a target in `Fin n`. CNOT and SWAP additionally carry

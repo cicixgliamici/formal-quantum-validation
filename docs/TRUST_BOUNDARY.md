@@ -17,6 +17,9 @@ in the pipeline.
 - A [verified cancellation checker](REWRITE_CHECKER.md) replays typed certificates,
   checks the claimed endpoint, and proves all-input semantic preservation and
   nonincreasing gate count for every accepted sequence.
+- A [pure-state Hoare logic](HOARE_LOGIC.md) proves gate, composition, and
+  consequence rules sound for ordinary state predicates, with exact weakest
+  preconditions and Bell/GHZ examples.
 - Project declarations contain no `sorry`, project axiom, or opaque shortcut.
 
 The [source policy checker](../scripts/check_formal_sources.py) rejects prohibited
@@ -84,9 +87,11 @@ checker supplies numerical evidence under its tolerances and trusted runtime.
 Kernel acceptance supplies formal evidence only for the exact semantic
 statement emitted into Lean or Coq. This distinction follows the
 Curry-Howard view of a checked proof term inhabiting the proposition, while the
-contract's pre/post structure is a concrete pure-state analogue of a Hoare
-triple. The project does not currently implement a general quantum-predicate
-Hoare logic over density operators.
+contract's pre/post interpretation is formalized over emitted Lean states by
+the minimal pure-state Hoare logic. Its predicates are ordinary propositions
+about amplitude functions.
+The project does not implement a general quantum-predicate Hoare logic over
+density operators, measurement branches, or unbounded loops.
 
 ## Coq/SQIR regression
 
