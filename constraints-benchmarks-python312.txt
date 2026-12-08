@@ -1,0 +1,11 @@
+# Optional plotting environment resolved and exercised with Python 3.12.10.
+# Combine with constraints-python312.txt; the benchmark extra is not a runtime dependency.
+contourpy==1.4.0
+cycler==0.12.1
+fonttools==4.69.1
+kiwisolver==1.5.1
+matplotlib==3.10.8
+pillow==13.0.0
+pyparsing==3.3.3
+python-dateutil==4.0.0
+tzdata==2026.6

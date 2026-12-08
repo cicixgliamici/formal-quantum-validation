@@ -78,15 +78,28 @@ jobs:
           cache-dependency-path: |
             pyproject.toml
             constraints-python312.txt
+            constraints-benchmarks-python312.txt
 
       - name: Install the project
-        run: python -m pip install -c constraints-python312.txt -e ".[dev]"
+        run: python -m pip install -c constraints-python312.txt -c constraints-benchmarks-python312.txt -e ".[dev,bench]"
 
       - name: Check Python style and imports
         run: python -m ruff check src tests coq_tests integration_tests scripts
 
       - name: Run executable checks
         run: python -m pytest --junitxml=build/test-results/python.xml
+
+      # This exercises actual numerical measurements and plotting, without formal toolchains.
+      - name: Run the lightweight benchmark smoke campaign
+        run: >-
+          python -m fqv.benchmarks.cli run --root . --output build/benchmark-smoke
+          --families ghz_fanout --sizes 1 2 --backends qiskit
+          --repetitions 1 --warmups 0 --timeout 30 --require-success
+
+      - name: Render smoke benchmark plots
+        run: >-
+          python -m fqv.benchmarks.cli plot build/benchmark-smoke/results.csv
+          --output build/benchmark-smoke/plots
 
       - name: Check installed dependency compatibility
         run: python -m pip check
@@ -145,6 +158,15 @@ jobs:
         with:
           name: python-test-results-${{ matrix.os }}
           path: build/test-results/*.xml
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload benchmark smoke evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-smoke-${{ matrix.os }}
+          path: build/benchmark-smoke
           if-no-files-found: warn
           retention-days: 14
 

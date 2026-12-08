@@ -3,6 +3,9 @@
 The project uses pinned Python and Lean toolchains so that executable checks
 and formal proofs can be reproduced in local environments and CI.
 
+Performance experiments have a separate [reproducibility guide](EXPERIMENTS.md),
+optional pinned plotting dependencies, and a lightweight CI smoke campaign.
+
 ## Prerequisites
 
 - Python 3.12.10
