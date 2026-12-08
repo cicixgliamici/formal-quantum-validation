@@ -44,7 +44,9 @@ def test_qiskit_duplicate_h_produces_formal_obligations() -> None:
     lean = generate_transpilation_lean_module(certificate)
     coq = generate_transpilation_coq_module(certificate)
     assert "CircuitEquivalent" in lean.source
-    assert "h_apply_twice" in lean.source
+    assert "checkCancellationCertificate_sound" in lean.source
+    assert "checkCancellationCertificate_gateCount_le" in lean.source
+    assert "position := 0, gate := .h" in lean.source
     assert "run duplicate_h_transpilation_source" in coq.source
     assert "solve_circuit" in coq.source
 

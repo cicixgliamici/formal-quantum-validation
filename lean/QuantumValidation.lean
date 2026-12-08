@@ -7,6 +7,8 @@ import QuantumValidation.GeneralUnitarity
 import QuantumValidation.Transpilation
 import QuantumValidation.ParametricGhz
 import QuantumValidation.Resources
+import QuantumValidation.RewriteChecker
+import QuantumValidation.RewriteCheckerTests
 import QuantumValidation.GhzResources
 import QuantumValidation.ResourceTests
 import QuantumValidation.GeneratedBell

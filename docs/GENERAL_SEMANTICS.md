@@ -181,7 +181,9 @@ derived `duplicate_h_transpilation_correct` theorem lifts this identity to
 `CircuitEquivalent [.h target, .h target] []`, which quantifies over every
 input state and every register size for which the target exists.
 
-Generated transpilation obligations instantiate this result only after the
-certificate trace has been replayed against its checked source and candidate
-IR. This proves accepted self-inverse cancellations, not other Qiskit
-optimizations.
+The [verified rewrite checker](REWRITE_CHECKER.md) reuses this result together
+with the X/Z/CNOT/SWAP involution theorems. Generated transpilation clients now
+emit the certificate and prove that Lean replay reaches the claimed endpoint.
+The general checker theorem derives all-input equivalence and a nonincreasing
+gate count. It covers finite cancellation sequences, not other Qiskit
+optimizations; JSON-to-Lean serialization remains outside the proof.

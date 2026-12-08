@@ -86,8 +86,12 @@ fqv-verify `
   --transpilation-proof-output build/GeneratedDuplicateHTranspilation.lean
 ```
 
-The Lean generator emits a `CircuitEquivalent` theorem, which quantifies over
-every input state. Select `--transpilation-proof-backend coq` and a `.v` output
+The Lean generator emits the actual certificate steps and a kernel-checked
+acceptance theorem for the [verified rewrite checker](REWRITE_CHECKER.md).
+Its general soundness theorem derives `CircuitEquivalent`, which quantifies over
+every input state. A second corollary proves that gate count never increases;
+the general theorem proves exactly two gates are removed per accepted step.
+Select `--transpilation-proof-backend coq` and a `.v` output
 to generate the analogous exact equality between complete SQIR operators.
 Generation is not proof acceptance: run Lean or Coq on the emitted module.
 
@@ -95,13 +99,18 @@ Generation is not proof acceptance: run Lean or Coq on the emitted module.
 lake env lean build/GeneratedDuplicateHTranspilation.lean
 ```
 
-Both formal generators deterministically replay the certificate before writing
-an obligation. An unknown optimization or a mutated step fails closed. This is
-intentionally a proof of one recognized rewrite trace, not a claim that all
-Qiskit transpiler passes are verified. The Python unit test checks recognition,
-serialization, deterministic replay, and mutated-trace rejection. Separate
-Lean and Coq integration tests require each generated formal obligation to be
-accepted by its kernel.
+Both formal generators deterministically replay the certificate in Python before
+writing an obligation. Lean additionally replays the emitted trace itself,
+checking current positions, gate kinds, ordered operands, and the final endpoint.
+Its checker accepts any valid finite cancellation sequence, including partial
+and empty traces, independently of the Python producer's narrower strategy.
+An unknown optimization or a mutated step fails closed. This proves accepted
+rewrite traces without claiming that all Qiskit transpiler passes are verified.
+Python tests check recognition, serialization, deterministic replay, and trace
+mutation. Lean's default build includes independent positive and negative checker
+tests; integration tests also require a forged generated acceptance theorem to
+be rejected after its definitions compile. Coq integration continues to check
+the separately generated exact operator theorem.
 
 Hardware routing is deferred. A physical backend may introduce extra ancilla
 qubits, native parameterized gates, and non-trivial initial/final layouts.

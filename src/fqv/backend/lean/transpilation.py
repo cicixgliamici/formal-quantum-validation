@@ -7,8 +7,10 @@ from pathlib import Path
 from fqv.backend.lean.generator import GeneratedLeanModule, _format_gate, _lean_identifier
 from fqv.domain.transpilation import (
     TranspilationCertificate,
+    TranspilationStep,
     certify_self_inverse_cancellations,
 )
+from fqv.ir.checked import CheckedOperation
 
 
 def _format_circuit(certificate: TranspilationCertificate, *, source: bool) -> str:
@@ -18,25 +20,17 @@ def _format_circuit(certificate: TranspilationCertificate, *, source: bool) -> s
     return ", ".join(_format_gate(operation) for operation in circuit.operations)
 
 
-def _rewrite_lemmas(certificate: TranspilationCertificate) -> str:
-    """Include exactly the lemmas used, keeping generated Lean warning-free."""
+def _format_step(step: TranspilationStep) -> str:
+    """Reuse operand serialization for the descriptor checked during Lean replay."""
 
-    names = {
-        "X": "x_involutive",
-        "Z": "z_involutive",
-        "H": "h_apply_twice",
-        "CNOT": "cnot_involutive",
-        "SWAP": "swap_involutive",
-    }
-    return ",\n    ".join(
-        dict.fromkeys(names[step.gate.value] for step in certificate.steps)
-    )
+    operation = CheckedOperation(step.gate, step.targets, step.controls)
+    return f"{{ position := {step.position}, gate := {_format_gate(operation)} }}"
 
 
 def generate_transpilation_lean_module(
     certificate: TranspilationCertificate,
 ) -> GeneratedLeanModule:
-    """Emit an all-input equivalence theorem after replaying the certificate."""
+    """Emit certificate acceptance, all-input equivalence, and a count bound."""
 
     replayed = certify_self_inverse_cancellations(
         certificate.source, certificate.candidate
@@ -47,6 +41,8 @@ def generate_transpilation_lean_module(
     prefix = _lean_identifier(f"{certificate.source.name} transpilation")
     source_name = f"generated{prefix}Source"
     candidate_name = f"generated{prefix}Candidate"
+    certificate_name = f"generated{prefix}Certificate"
+    acceptance_name = f"generated{prefix}Accepted"
     theorem_name = f"generated{prefix}Correct"
     source_gates = _format_circuit(certificate, source=True)
     candidate_gates = _format_circuit(certificate, source=False)
@@ -54,9 +50,9 @@ def generate_transpilation_lean_module(
         f"{step.rule}:{step.gate.value}@{step.position}"
         for step in certificate.steps
     )
-    rewrite_lemmas = _rewrite_lemmas(certificate)
+    certificate_steps = ",\n    ".join(_format_step(step) for step in certificate.steps)
 
-    source = f"""import QuantumValidation.Transpilation
+    source = f"""import QuantumValidation.RewriteChecker
 
 /-!
 Generated exact transpilation certificate.
@@ -74,16 +70,23 @@ def {source_name} : Circuit {certificate.source.num_qubits} :=
 def {candidate_name} : Circuit {certificate.candidate.num_qubits} :=
   [{candidate_gates}]
 
+def {certificate_name} : CancellationCertificate {certificate.source.num_qubits} :=
+  [{certificate_steps}]
+
+/-- Lean replays the emitted steps and checks the exact claimed endpoint. -/
+theorem {acceptance_name} :
+    checkCancellationCertificate {source_name} {candidate_name} {certificate_name} = true := by
+  decide
+
 /-- The generated endpoints agree on every possible input state. -/
 theorem {theorem_name} :
-    CircuitEquivalent {source_name} {candidate_name} := by
-  intro input
-  simp [
-    {source_name},
-    {candidate_name},
-    denote,
-    {rewrite_lemmas}
-  ]
+    CircuitEquivalent {source_name} {candidate_name} :=
+  checkCancellationCertificate_sound _ _ _ {acceptance_name}
+
+/-- Accepted cancellations never increase the syntactic gate count. -/
+theorem generated{prefix}GateCount :
+    gateCount {candidate_name} ≤ gateCount {source_name} :=
+  checkCancellationCertificate_gateCount_le _ _ _ {acceptance_name}
 
 end General
 end QuantumValidation

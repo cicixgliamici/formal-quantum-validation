@@ -14,6 +14,9 @@ in the pipeline.
 - An inductive theorem proves GHZ preparation for every positive register size.
 - Every supported circuit preserves complex inner products, squared norm, and
   normalization.
+- A [verified cancellation checker](REWRITE_CHECKER.md) replays typed certificates,
+  checks the claimed endpoint, and proves all-input semantic preservation and
+  nonincreasing gate count for every accepted sequence.
 - Project declarations contain no `sorry`, project axiom, or opaque shortcut.
 
 The [source policy checker](../scripts/check_formal_sources.py) rejects prohibited
@@ -24,7 +27,8 @@ that imported libraries or metaprograms introduce no assumptions.
 ## Trusted components
 
 - Lean's kernel and the definitions imported from mathlib
-- The mathematical definitions in `QuantumValidation.Circuit`
+- The mathematical definitions in `QuantumValidation.GeneralCircuit` and the
+  earlier independent `QuantumValidation.Circuit` Bell baseline
 - The Qiskit-to-IR extractor
 - Python serialization of JSON IR into Lean source operations and contract states
 - The claim that the chosen gate formulas model Qiskit correctly
@@ -38,9 +42,11 @@ operands use `Fin n`, and CNOT/SWAP carry proofs that their operands differ.
 The earlier two-qubit semantics remains only as an independent Bell regression
 baseline.
 
-Generated proofs currently enumerate basis assignments, so practical automatic
-generation remains limited to small fixed-size circuits. Parametric circuit
-families require reusable semantic lemmas and induction.
+Generated state-preparation proofs currently enumerate basis assignments, so
+practical automatic generation of those proofs remains limited to small
+fixed-size circuits. Parametric circuit families require reusable semantic
+lemmas and induction. Cancellation certificates instead use the general replay
+theorem and do not enumerate input states.
 
 ## Generated proof obligations
 
@@ -134,8 +140,15 @@ circuits reduced solely by adjacent equal self-inverse gate cancellations. A
 backend-neutral JSON certificate embeds both checked IR endpoints, gates,
 operands, and rewrite positions. Lean
 checks equality for every input state; Coq checks equality of complete SQIR
-operators. The recognizer and generators remain untrusted proposers because a
-forged or mistranslated obligation must still be rejected by the proof kernel.
+operators. Lean now checks the actual emitted step list with
+`checkCancellationCertificate`: its general theorem proves exact semantics and
+removal of two gates per step, including any accepted partial or empty sequence.
+The Python recognizer remains a producer, rather than a soundness assumption
+for replay of typed Lean data. Neither JSON parsing nor faithful external-data
+serialization is verified. Invalid emitted traces are rejected, but a generator
+that consistently changes the emitted endpoints and steps may prove a different
+claim. Lean's kernel and the chosen semantic definitions remain trusted;
+the separate Coq path is not verified by the Lean checker.
 
 ## Cross-system semantic regression
 
