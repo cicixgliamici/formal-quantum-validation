@@ -1,0 +1,54 @@
+# Scientific claim-to-evidence map
+
+This is the canonical inventory of research claims made by the README, research
+note, and release notes. The theorem column names actual source declarations;
+the validation column identifies reproducible checks, not a claim that every
+checkout has passed them. Lean rows are built through
+[root Lean module](../lean/QuantumValidation.lean); compiler suites and
+artifact collection are defined in [CI](../.github/workflows/ci.yml) and
+[development](DEVELOPMENT.md). No row establishes correctness of the complete
+Python-to-hardware pipeline.
+
+## Formal results
+
+| ID and scientific claim | Source theorem | Implementation or mathematical definition | Validation evidence and scope |
+| --- | --- | --- | --- |
+| F1. Bell prepares the declared exact state | Lean [`generatedBellStatePreparationCorrect`](../lean/QuantumValidation/GeneratedBell.lean); Coq [`bell_state_preparation_correct`](../coq/QuantumValidation/GeneratedBell.v) | [Bell IR](../examples/bell_ir.json), [contract](../src/fqv/data/bell.contract.json), [Lean generator](../src/fqv/backend/lean/generator.py), [Coq generator](../src/fqv/backend/coq/generator.py) | [Bell regression](../tests/test_bell_regression.py), [Coq compiler suite](../coq_tests/test_coq_compilation.py); one circuit and input |
+| F2. Fixed chain GHZ(3) prepares its exact target | Lean [`generatedGHZThreeQubitPreparationCorrect`](../lean/QuantumValidation/GeneratedGhz3.lean); Coq [`ghz_three_qubit_preparation_correct`](../coq/QuantumValidation/GeneratedGhz3.v) | [IR](../examples/ghz3_ir.json), [contract](../src/fqv/data/ghz3.contract.json); same generators as F1 | [GHZ regression](../tests/test_ghz3.py), [Coq compilation](../coq_tests/test_coq_compilation.py); fixed three-qubit chain |
+| F3. Two fixed Deutsch–Jozsa circuits prepare exact targets | Lean [`generatedDeutschJozsaTwoBitConstantCorrect`](../lean/QuantumValidation/GeneratedDj2Constant.lean), [`generatedDeutschJozsaTwoBitBalancedCorrect`](../lean/QuantumValidation/GeneratedDj2Balanced.lean); Coq [`deutsch_jozsa_two_bit_constant_correct`](../coq/QuantumValidation/GeneratedDj2Constant.v), [`deutsch_jozsa_two_bit_balanced_correct`](../coq/QuantumValidation/GeneratedDj2Balanced.v) | [Fixtures](../src/fqv/frontend/qiskit/circuits.py); generators in F1 | [DJ tests](../tests/test_deutsch_jozsa.py), [Coq positive/mutated clients](../coq_tests/test_coq_compilation.py); only oracles f=0 and f(x0,x1)=x0 |
+| F4. Those DJ targets have the stated query support | [`dj2_constant_queries_are_zero`](../lean/QuantumValidation/DeutschJozsa.lean), [`dj2_balanced_zero_query_has_zero_amplitude`](../lean/QuantumValidation/DeutschJozsa.lean) | [Exact target definitions](../lean/QuantumValidation/DeutschJozsa.lean) | Lean build; no general oracle theorem or query-complexity result |
+| F5. Fan-out GHZ prepares (ket 0…0 + ket 1…1)/sqrt(2) for every n>0 | [`ghz_correct`](../lean/QuantumValidation/ParametricGhz.lean) | [ghzCircuit and inductive fan-out](../lean/QuantumValidation/ParametricGhz.lean) | [Lean instances 1/2/5](../lean/QuantumValidation/RegressionTests.lean), [Python construction](../tests/test_validation_battery.py); universal theorem is for fan-out, not the fixed chain of F2 |
+| F6. Every supported Lean circuit preserves inner product, squared norm, normalization | [`gate_unitary`](../lean/QuantumValidation/GeneralUnitarity.lean), [`denote_preserves_inner`](../lean/QuantumValidation/GeneralUnitarity.lean), [`denote_preserves_normSquared`](../lean/QuantumValidation/GeneralUnitarity.lean), [`denote_preserves_normalization`](../lean/QuantumValidation/GeneralUnitarity.lean) | [GeneralCircuit](../lean/QuantumValidation/GeneralCircuit.lean) | [Matrix regressions](../lean/QuantumValidation/MatrixTests.lean), [Python matrix properties](../tests/test_matrix_properties.py); mathematical gate language |
+| F7. Width composes by max, counts add, depth has max lower and sum upper bounds | [`circuitWidth_append`](../lean/QuantumValidation/Resources.lean), [`gateCount_append`](../lean/QuantumValidation/Resources.lean), [`cnotCount_append`](../lean/QuantumValidation/Resources.lean), [`schedule_append`](../lean/QuantumValidation/Resources.lean), [`logicalDepth_append_lower`](../lean/QuantumValidation/Resources.lean), [`logicalDepth_append_upper`](../lean/QuantumValidation/Resources.lean), [`logicalDepth_le_gateCount`](../lean/QuantumValidation/Resources.lean) | [Unit-time per-wire scheduler](../lean/QuantumValidation/Resources.lean), [assumptions](RESOURCE_ANALYSIS.md) | [Resource examples](../lean/QuantumValidation/ResourceTests.lean); identity and primitive SWAP each cost one, disjoint wires may overlap |
+| F8. Fan-out GHZ has width n, gates n, CNOTs n−1, depth n for n>0 | [`ghzCircuit_width`](../lean/QuantumValidation/GhzResources.lean), [`ghzCircuit_gateCount`](../lean/QuantumValidation/GhzResources.lean), [`ghzCircuit_cnotCount`](../lean/QuantumValidation/GhzResources.lean), [`ghzCircuit_logicalDepth`](../lean/QuantumValidation/GhzResources.lean) | [Existing GHZ syntax](../lean/QuantumValidation/ParametricGhz.lean), scheduler in F7 | [GHZ resource regressions](../lean/QuantumValidation/ResourceTests.lean); syntactic logical cost, no device routing/latency claim |
+| F9. Every accepted cancellation trace preserves semantics for all states and removes exactly two gates per step | [`checkCancellationCertificate_sound`](../lean/QuantumValidation/RewriteChecker.lean), [`checkCancellationCertificate_gateCount`](../lean/QuantumValidation/RewriteChecker.lean), [`checkCancellationCertificate_gateCount_le`](../lean/QuantumValidation/RewriteChecker.lean) | [Relation and replay](../lean/QuantumValidation/RewriteChecker.lean), [certificate producer](../src/fqv/pipeline/transpilation_certificate.py), [Lean client generator](../src/fqv/backend/lean/transpilation.py) | [Accepted/rejected Lean certificates](../lean/QuantumValidation/RewriteCheckerTests.lean), [compiler mutation tests](../integration_tests/test_transpilation_certificate.py); adjacent identical X/Z/H/CNOT/SWAP only, endpoint checked |
+| F10. Gate, sequence, consequence rules and finite derivations are sound; wp is weakest | [`gate_rule`](../lean/QuantumValidation/Hoare.lean), [`sequence_rule`](../lean/QuantumValidation/Hoare.lean), [`consequence_rule`](../lean/QuantumValidation/Hoare.lean), [`Derivation.sound`](../lean/QuantumValidation/Hoare.lean), [`wp_valid`](../lean/QuantumValidation/Hoare.lean), [`wp_weakest`](../lean/QuantumValidation/Hoare.lean) | [StatePredicate, Triple, wp, Derivation](../lean/QuantumValidation/Hoare.lean) | [Hoare regressions and counterexamples](../lean/QuantumValidation/HoareTests.lean); ordinary predicates on pure-state vectors, no measurements/loops |
+| F11. Bell/GHZ admit the stated exact-state triples and derivations | [`bell_derivation`](../lean/QuantumValidation/HoareExamples.lean), [`bell_hoare`](../lean/QuantumValidation/HoareExamples.lean), [`ghz_hoare`](../lean/QuantumValidation/HoareExamples.lean), [`ghz_derivation`](../lean/QuantumValidation/HoareExamples.lean), [`normalization_hoare`](../lean/QuantumValidation/HoareExamples.lean) | [Examples reusing existing semantics and GHZ theorem](../lean/QuantumValidation/HoareExamples.lean) | [Hoare tests](../lean/QuantumValidation/HoareTests.lean); GHZ assumes n>0 |
+| F12. Accepted Lean source-IR lowering preserves the state transformation | [`compile_preserves`](../lean/QuantumValidation/IRTranslation.lean), [`source_correct`](../lean/QuantumValidation/IRTranslation.lean) | [Checked compiler and independent source evaluator](../lean/QuantumValidation/IRTranslation.lean), [generated translation equality](../lean/QuantumValidation/GeneratedBell.lean) | [IR rejection/equality regressions](../lean/QuantumValidation/IRTranslationTests.lean), [boundary mutations](../integration_tests/test_gate_semantics.py); JSON extraction/serialization remains trusted |
+| F13. Well-formed Coq circuits compile to well-typed SQIR | [`circuit_well_formed_compile_preservation`](../coq/QuantumValidation/Circuit.v) | [Gate bounds, compiler and SQIR semantics](../coq/QuantumValidation/Circuit.v) | [Positive/invalid operand clients](../coq_tests/test_coq_compilation.py); structural typing, not verification of the Python translator |
+
+## Executable and experimental claims
+
+These rows deliberately have no universal source theorem.
+
+| ID and claim | Source theorem | Implementation | Validation evidence and limit |
+| --- | --- | --- | --- |
+| V1. Tested gate conventions agree at the implemented boundaries | None: finite regression evidence | [Qiskit adapter](../src/fqv/frontend/qiskit/conversion.py), formal semantics in F6/F13 | [Lean basis cases](../integration_tests/test_gate_semantics.py), [independent Coq basis oracle](../coq_tests/test_gate_semantics.py); finite dimensions, not universal cross-backend equivalence |
+| V2. State checks can detect a relative-phase error hidden by basis probabilities | None: executable example | [Phase demo](../src/fqv/failure_demo.py), [state checker](../src/fqv/frontend/qiskit/checks/state.py) | [Boundary regressions](../tests/test_boundary_regressions.py), [expected demo](PHASE_DEMO.md); numerical tolerances/runtime remain trusted |
+| V3. Project Lean sources pass the placeholder/axiom token policy | None: syntactic policy | [Policy scanner](../scripts/check_formal_sources.py) | [Scanner mutations](../tests/test_formal_policy.py); not an audit of imported axioms or all metaprograms |
+| E1. Benchmarking records measured work and failure outcomes reproducibly | None: experimental infrastructure | [Runner](../src/fqv/benchmarks/runner.py), [measurement](../src/fqv/benchmarks/measurement.py), [plots](../src/fqv/benchmarks/plots.py) | [Smoke/export/timeout tests](../tests/test_benchmarks.py), [CI smoke](../.github/workflows/ci.yml), [methodology](EXPERIMENTS.md); no performance ranking or scaling law asserted |
+
+## Evidence interpretation
+
+Lean and Coq prove the emitted formal statements. Python extraction, contract
+serialization, gate-model correspondence, kernels, imported libraries, runtime,
+and hardware have the scope described in the [trust boundary](TRUST_BOUNDARY.md).
+Exact equalities include global phase; numerical operator comparison factors
+out global phase. The Coq cancellation path produces concrete operator-equality
+proofs; F9's reusable replay and gate-count theorems are Lean results.
+
+This static map is distinct from a [verification manifest](../src/fqv/evidence_manifest.py),
+which records one executable run and explicitly labels proof generation without
+kernel acceptance. A benchmark campaign supplies its own raw CSV, commands,
+logs, hashes, source snapshot, and environment metadata. Archive those artifacts
+with the reviewed commit; ignored local build output is not published evidence.

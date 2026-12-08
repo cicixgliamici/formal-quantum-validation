@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "Please cite this software and record the exact commit used."
+type: software
+title: "Formal Quantum Validation"
+# Name follows existing commit authorship; no affiliation is inferred.
+authors:
+  - family-names: Chiaretti
+    given-names: Leonardo
+version: 0.1.0
+repository-code: "https://github.com/cicixgliamici/formal-quantum-validation"
+url: "https://github.com/cicixgliamici/formal-quantum-validation"
+abstract: >-
+  Executable Qiskit validation and exact Lean and Coq proofs for a restricted
+  finite unitary circuit language, with reusable Lean developments and
+  reproducible experimental tooling.
+keywords:
+  - quantum circuits
+  - formal verification
+  - Lean
+  - Coq
+  - reproducibility
+# Release date, DOI, and license await the corresponding decisions.

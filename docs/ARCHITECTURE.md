@@ -1,152 +1,100 @@
 # Architecture
 
-The Python package is organized around dependency direction rather than around
-the first Bell case study.
+The architecture separates external circuit execution, checked representations,
+proof generation, and formal semantics. The arrows below describe data flow;
+a generated file reaches a formal guarantee only after successful compilation.
 
-```text
-domain        Qiskit-independent contracts, amplitudes, expectations, reports
-ir            raw JSON boundary, validation, checked IR, linear operation order
-frontend      adapters for external circuit systems
-  qiskit      circuit conversion, extraction, execution, reference fixtures
-backend       proof and evidence producers
-  lean        deterministic Lean source generation
-  coq         deterministic Coq source generation through Circuit.v
-pipeline      orchestration of verification and transformation stages
+```mermaid
+flowchart TD
+    Q["Qiskit circuit"] --> X["Python extraction / JSON"]
+    X --> V["IR validation: CheckedCircuitIr"]
+    C["JSON state contract"] --> P["Python contract parser"]
+    V --> N["Qiskit numerical checks"]
+    P --> N
+    V --> G["Deterministic proof generators"]
+    P --> G
+    G -. "trusted serialization boundary" .-> L["Lean source IR + target gates"]
+    G -. "trusted serialization boundary" .-> K["Coq gate lists + exact states"]
+    L --> LC["Lean compiler / kernel"]
+    K --> KC["Coq compiler / kernel + SQIR"]
+    R["Reusable Lean semantics"] --> LC
+    R --> T["GHZ / unitarity / resources / Hoare"]
+    E["Source + candidate IR"] --> CP["Python cancellation certificate producer"]
+    CP --> CR["Lean typed replay + endpoint check"]
+    CR --> LC
+    CP --> CG["Coq concrete equality client"]
+    CG --> KC
+    B["Benchmark orchestration"] --> N
+    B --> G
+    LC --> A["Logs, commands, hashes, CSV, plots"]
+    KC --> A
+    N --> A
 ```
 
-## Dependency rules
+Compiler checks in this diagram are performed by build/test/benchmark tooling,
+not implicitly by every CLI invocation. See the [trust boundary](TRUST_BOUNDARY.md)
+for kernel/library assumptions and the remaining input/model correspondence.
 
-- `domain` must not import Qiskit, Lean tooling, JSON file handling, or CLI
-  code.
-- Raw JSON is untrusted. Later stages consume `CheckedCircuitIr` whenever they
-  do not specifically need the original contract artifact.
-- `frontend.qiskit` owns every direct Qiskit circuit dependency.
-- `backend.lean` and `backend.coq` translate validated inputs into proof
-  obligations without executing Qiskit or invoking proof compilers.
-- `pipeline` composes stages and owns workflow policy.
-- The top-level modules such as `fqv.contracts` and `fqv.transpilation` preserve
-  the pre-refactor API throughout the 0.1 release line. New code should import
-  the layered packages; removing wrappers requires an explicit versioned API
-  decision rather than incidental cleanup.
+## Python responsibilities and dependency direction
 
-## Main flows
+| Package | Responsibility |
+| --- | --- |
+| [domain](../src/fqv/domain) | Contracts, exact amplitude vocabulary, expectations, reports; parser also loads JSON files |
+| [ir](../src/fqv/ir) | Raw interchange, bounds/arity validation, checked operations in execution order |
+| [frontend.qiskit](../src/fqv/frontend/qiskit) | Qiskit conversion/extraction, execution, numerical checks, fixtures |
+| [backend.lean](../src/fqv/backend/lean), [backend.coq](../src/fqv/backend/coq) | Deterministic source generation from validated inputs |
+| [pipeline](../src/fqv/pipeline) | Workflow policy, numerical transpilation checks, cancellation certificate production |
+| [benchmarks](../src/fqv/benchmarks) | Process isolation, tool invocation, measurement/provenance, export and plots |
+| [CLI](../src/fqv/cli.py) | User options, input loading, orchestration, reports and optional artifacts |
 
-Executable verification:
+The [architecture tests](../tests/test_architecture.py) check that domain, IR,
+and formal backends have no direct Qiskit imports, and exercise an ordered IR
+round trip. They do not prove a complete dependency policy. Backends generate
+obligations; compiler invocation belongs to tests, builds, and benchmarks.
+Top-level compatibility modules preserve the earlier API during the 0.1 line;
+new implementation code uses the layered packages.
 
-```text
-raw IR -> checked IR -> Qiskit circuit
-                         + parsed domain contract
-                         -> verification report
-                         -> optional transpilation equivalence report
-```
+## Formal layers
 
-Formal obligation generation:
+Lean's [GeneralCircuit](../lean/QuantumValidation/GeneralCircuit.lean) is the
+shared finite-state denotation. [IRTranslation](../lean/QuantumValidation/IRTranslation.lean)
+adds an independent source evaluator and checked lowering. Generated
+state-preparation clients prove their translation equality and exact targets.
+The older two-qubit [Circuit](../lean/QuantumValidation/Circuit.lean) remains an
+independent Bell baseline.
 
-```text
-raw IR -> validation ----+
-                         +-> Lean backend -> generated theorem -> Lean kernel
-                         +-> Coq backend -> Circuit.v / SQIR -> Coq kernel
-raw contract -> parser --+
-```
+[Unitarity](../lean/QuantumValidation/GeneralUnitarity.lean),
+[parametric GHZ](../lean/QuantumValidation/ParametricGhz.lean),
+[resources](../lean/QuantumValidation/Resources.lean),
+[GHZ costs](../lean/QuantumValidation/GhzResources.lean), and
+[Hoare logic](../lean/QuantumValidation/Hoare.lean) reuse that denotation.
+[RewriteChecker](../lean/QuantumValidation/RewriteChecker.lean) replays typed
+cancellations and checks the endpoint inside Lean; its generic soundness theorem
+covers every accepted trace. The Python producer also validates traces before
+emission. This does not certify other Qiskit optimizations.
 
-Certified transpilation rewrite:
+Coq's [Circuit.v](../coq/QuantumValidation/Circuit.v) owns gate decomposition,
+execution order, well-formedness, SQIR compilation, and proof tactics. Generated
+clients serialize constructors and states and invoke shared tactics. Z compiles
+through SQIR rotation and SWAP through three CNOTs; those implementation costs
+are distinct from the primitive Lean resource model. Concrete Coq cancellation
+clients prove operator equality; reusable certificate replay is currently Lean.
 
-```text
-Qiskit source -> source IR -------+
-Qiskit result -> candidate IR ----+-> exact rewrite certificate
-                                      +-> Lean equivalence -> Lean kernel
-                                      +-> Coq/SQIR equality -> Coq kernel
-```
+The [Coq guide](COQ_SQIR.md) documents basis conversion and tactics;
+[IR lowering](IR_TRANSLATION.md), [resources](RESOURCE_ANALYSIS.md), and
+[Hoare logic](HOARE_LOGIC.md) own their mathematical details.
 
-The certificate recognizer accepts adjacent equal pairs of the supported
-self-inverse gates `X`, `Z`, `H`, `CNOT`, and `SWAP`. Unsupported Qiskit
-optimizations fail closed instead of being presented as formally certified.
-The certificate stores both checked IR
-endpoints and every rewrite position. Each formal backend replays the trace
-before emitting an obligation, so a malformed or stale certificate is rejected
-before proof generation.
+## Evidence lifecycle
 
-The command `fqv-verify` accepts arbitrary IR and contract paths. `fqv-bell`
-remains an alias throughout the 0.1 release line.
+[CI](../.github/workflows/ci.yml) separates source drift/policy checks, executable
+tests, Lean compilation/integration tests, and Coq compilation/mutations.
+Compiler tests use isolated generated clients; finite basis regressions exercise
+ordering and gate conventions, including asymmetric cases.
 
-## Lean abstraction boundary
-
-The Lean state-preparation backend emits both natural-index source operations and
-bounded target gates. `IRTranslation.lean` checks their compilation equality and
-proves semantic preservation for arbitrary accepted operation lists and states.
-Generated clients transfer their target-state result to the source evaluator.
-Python still copies the original JSON and contract into Lean syntax. See
-[verified IR lowering](IR_TRANSLATION.md) for the exact guarantee and remaining
-input boundary.
-
-## Coq abstraction boundary
-
-`coq/QuantumValidation/Circuit.v` is the shared formal interface used by every
-generated Coq module. It defines dimension-indexed `Gate` constructors for
-`I`, `X`, `Z`, `H`, `CNOT`, and `SWAP`, and `Circuit dim` as an ordered gate list.
-`compile_gate` owns the SQIR encodings, including `Z` as `Rz PI` and SWAP as
-three CNOTs. `compile_circuit` preserves execution order, and `run` gives the
-SQIR matrix semantics. The shared `solve_circuit` tactic reduces these
-definitions and proves the resulting exact matrix and scalar equalities.
-
-The Python generator serializes gate constructors and exact input/target
-states. It does not duplicate gate decomposition or proof tactics. Generated
-clients import `QuantumValidation.Circuit`, state equality using `run`, and
-invoke `solve_circuit`. The test harness builds `Circuit.v` first in a fresh
-session directory, then compiles clients against that artifact; a stale local
-`Circuit.vo` cannot hide an error.
-
-`solve_basis_circuit` is a test-only companion for concrete three-qubit basis
-obligations. Keeping it separate matters: the production tactic must reject a
-false DJ target promptly, while the basis tactic may use the more aggressive
-dimension-eight matrix solver. Both still produce ordinary proof terms checked
-by the Coq kernel.
-
-Coq gate constructors carry natural-number operands rather than dependent
-proofs. The separate `gate_well_formed` and `circuit_well_formed` predicates
-state operand bounds, distinct binary operands, and positive register size.
-`circuit_well_formed_compile_preservation` proves that compiling a well-formed
-source circuit produces an SQIR `uc_well_typed` program. The positive-dimension
-condition makes the empty circuit's `SKIP` on qubit zero well typed.
-
-Checked IR enforces the same source conditions before generation. Generated
-clients prove `circuit_well_formed` and derive SQIR `uc_well_typed` through the
-preservation theorem before stating the semantic target equality. This still
-does not verify the Python translator. See [Coq and SQIR semantics](COQ_SQIR.md)
-for the exact boundary.
-
-## Regression and artifact boundaries
-
-The default Python suite includes Coq artifact drift checks. The Python CI job
-also regenerates and compares all four Lean artifacts: Bell, GHZ(3), DJ constant,
-and DJ balanced. Separate Lean and Coq jobs compile the formal developments.
-
-`coq_tests/test_gate_semantics.py` generates 176 gate/basis obligations. I, X,
-Z, and CNOT cover every valid placement through three qubits; H and SWAP cover
-every placement through two because the pinned dimension-eight tactics exceed
-the CI timeout for those gates.
-Expected outputs come from independent bit rules and exact amplitude tokens,
-not the SQIR compiler or production matrix code. Both operand orders,
-non-adjacent operands, and spectator qubits are included where the configured
-dimension permits. Cases are compiled in batches of eight to bound matrix-tactic
-cost. Fourteen additional cases check empty circuits and three check
-signed/imaginary input serialization. The DJ tests require
-both correct theorems to compile and both mutated targets to be rejected.
-They also build both DJ variants as live Qiskit circuits, extract fresh IR,
-generate Coq obligations, and submit those obligations directly to `coqc`.
-
-The existing Lean gate regression uses Qiskit-derived targets. The Coq basis
-regression instead checks textbook gate action directly; neither finite suite
-is a proof of cross-backend equivalence for arbitrary register sizes.
-
-## Deutsch-Jozsa scope and basis order
-
-The fixed DJ fixtures use query qubits 0 and 1 and ancilla qubit 2, with oracles
-`f = 0` and `f(x0, x1) = x0`. Generated theorems prove exact target equality;
-the additional Lean lemmas characterize those targets' query support. They do
-not prove the algorithm for every promised oracle or establish query complexity.
-
-The shared IR indexes amplitudes little-endian. QuantumLib tensors qubit zero
-on the left, so the Coq serializer places bit `k` of the IR index in ket slot
-`k`. Asymmetric DJ targets and gate/basis regressions exercise this conversion;
-Bell and GHZ targets alone are invariant under qubit reversal.
+A [verification manifest](../src/fqv/evidence_manifest.py) records one numerical
+workflow and labels generation separately from kernel checking. A benchmark
+campaign instead archives phase logs, actual commands, inputs, source hashes,
+environment metadata, outcomes, and measurement CSV. Neither artifact should be
+read as a universal end-to-end compiler theorem. The [evidence map](EVIDENCE_MAP.md)
+links claims to those distinct validation routes; the
+[experiment guide](EXPERIMENTS.md) defines timing and memory scope.

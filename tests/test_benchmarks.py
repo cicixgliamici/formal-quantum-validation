@@ -52,6 +52,7 @@ def test_benchmark_smoke(numerical_campaign) -> None:
     assert metadata["environment"]["source_snapshot"]["sha256"]
     with zipfile.ZipFile(config.output / "source.zip") as source:
         assert "src/fqv/benchmarks/runner.py" in source.namelist()
+        assert source.read("CITATION.cff") == (ROOT / "CITATION.cff").read_bytes()
     for row in rows:
         report = json.loads((config.output / row["artifact_dir"] / "numerical-report.json").read_text())
         assert report["passed"]

@@ -29,7 +29,9 @@ def command_info(command: list[str], root: Path) -> dict:
 def source_snapshot(root: Path, output: Path) -> dict:
     """Archive source/configuration, avoiding build products and local credentials."""
 
-    extensions = {".py", ".lean", ".v", ".sh", ".json", ".toml", ".yml", ".yaml", ".md", ".txt"}
+    # Citation metadata belongs to the reviewed source artifact as well as its code.
+    extensions = {".py", ".lean", ".v", ".sh", ".json", ".toml", ".yml", ".yaml", ".md", ".txt",
+                  ".cff"}
     directories = ("src", "lean", "coq", "scripts", "tests", "integration_tests", "coq_tests",
                    ".github", "examples", "schemas", "docs")
     paths = {path for name in directories for path in (root / name).rglob("*")
