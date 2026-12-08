@@ -258,6 +258,38 @@ fqv-generate-lean `
 lake build
 ```
 
+## Generative Python tests
+
+`tests/test_ir_properties.py` uses pinned Hypothesis to generate IR 0.1 circuits
+with one to three qubits and up to twelve gates. It runs in the default Python
+suite and both CI operating systems; no formal toolchain is required.
+
+The tests compare full circuit operators with an independent little-endian
+basis-action evaluator, check inverse sequences and adjacent equal-gate
+insertions, and exercise JSON/file/Qiskit round trips. Generated invalid IR
+covers operand types, bounds, arities, aliasing, missing fields, unknown fields,
+and unsupported gates. Four semantic mutations (deleted gate, relative sign,
+reversed CNOT roles, and noncommuting gate order) must fail the production
+operator-equivalence check inside generated circuit contexts.
+
+Each property and pytest parameter combination requests 80 valid generated
+examples, plus explicit examples where declared. Generation can also reject
+internal draws; these are distinct from rejected application inputs. The default
+corpus is deterministic for the same test code, Hypothesis version, and
+environment. Deadlines are disabled because correctness should not depend on
+runner speed; circuit sizes and the CI job timeout bound the work.
+
+```text
+python -m pytest tests/test_ir_properties.py --hypothesis-show-statistics
+python -m pytest tests/test_ir_properties.py --hypothesis-seed=20261208
+```
+
+The second command explores a different reproducible corpus. On failure,
+Hypothesis shrinks the case and prints replay information. Preserve the printed
+`@reproduce_failure` decorator with the pinned Hypothesis version for diagnosis,
+then retain the minimized input as an explicit regression example. These bounded
+numerical checks do not prove all circuits correct or replace Lean/Coq checking.
+
 ## Matrix property tests
 
 The pytest classes in `tests/test_matrix_properties.py` check the

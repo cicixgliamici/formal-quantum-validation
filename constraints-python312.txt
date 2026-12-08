@@ -4,6 +4,7 @@
 Pygments==2.21.0
 colorama==0.4.6; sys_platform == "win32"
 dill==0.4.1
+hypothesis==6.170.34
 iniconfig==2.3.0
 numpy==2.3.5
 packaging==26.3
@@ -13,5 +14,6 @@ qiskit==2.4.0
 ruff==0.16.6
 rustworkx==0.18.1
 scipy==1.18.1
+sortedcontainers==2.4.0
 stevedore==5.9.1
 typing_extensions==4.16.0

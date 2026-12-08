@@ -13,12 +13,14 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Python 3.12.10 has Ubuntu 24.04 builds; keep Linux jobs off moving latest images.
+  # The GitHub-maintained actions use Node.js 24 to avoid the retired Node.js 20 runtime.
   coq:
     name: Coq checks
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Read the shared toolchain pins
         run: grep -v '^#' coq/toolchain.env >> "$GITHUB_ENV"
       - uses: ocaml/setup-ocaml@v3
@@ -26,7 +28,7 @@ jobs:
           ocaml-compiler: ${{ env.OCAML_VERSION }}
       - name: Build the pinned Coq and SQIR environment
         run: opam exec -- bash coq/setup.sh
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version-file: .python-version
       - name: Install Python test dependencies
@@ -45,8 +47,9 @@ jobs:
         run: python scripts/summarize_tests.py
 
       - name: Upload test reports
-        if: always()
-        uses: actions/upload-artifact@v4
+        # Preserve partial reports after failures; the summary explains absent reports.
+        if: ${{ always() && hashFiles('build/test-results/*.xml') != '' }}
+        uses: actions/upload-artifact@v7
         with:
           name: coq-test-results
           path: build/test-results/*.xml
@@ -60,7 +63,7 @@ jobs:
       # Preserve evidence from both operating systems if either fails.
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-24.04, windows-latest]
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -68,10 +71,10 @@ jobs:
 
     steps:
       - name: Check out the repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install the pinned Python version
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version-file: .python-version
           cache: pip
@@ -153,8 +156,9 @@ jobs:
         run: python scripts/summarize_tests.py
 
       - name: Upload test reports
-        if: always()
-        uses: actions/upload-artifact@v4
+        # Preserve partial reports after failures; the summary explains absent reports.
+        if: ${{ always() && hashFiles('build/test-results/*.xml') != '' }}
+        uses: actions/upload-artifact@v7
         with:
           name: python-test-results-${{ matrix.os }}
           path: build/test-results/*.xml
@@ -162,8 +166,9 @@ jobs:
           retention-days: 14
 
       - name: Upload benchmark smoke evidence
-        if: always()
-        uses: actions/upload-artifact@v4
+        # Setup can fail before the campaign writes evidence; keep any partial output.
+        if: ${{ always() && hashFiles('build/benchmark-smoke/**') != '' }}
+        uses: actions/upload-artifact@v7
         with:
           name: benchmark-smoke-${{ matrix.os }}
           path: build/benchmark-smoke
@@ -172,15 +177,15 @@ jobs:
 
   lean:
     name: Lean checks
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
 
     steps:
       - name: Check out the repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install Python for cross-system semantic checks
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version-file: .python-version
           cache: pip
@@ -211,8 +216,9 @@ jobs:
         run: python scripts/summarize_tests.py
 
       - name: Upload test reports
-        if: always()
-        uses: actions/upload-artifact@v4
+        # Preserve partial reports after failures; the summary explains absent reports.
+        if: ${{ always() && hashFiles('build/test-results/*.xml') != '' }}
+        uses: actions/upload-artifact@v7
         with:
           name: lean-test-results
           path: build/test-results/*.xml
