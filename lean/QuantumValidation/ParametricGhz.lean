@@ -74,8 +74,8 @@ private def cnotTransform {n : Nat} (control target : Fin n)
     (basis : Basis n) : Basis n :=
   if basis control then flipBit basis target else basis
 
-/-- One fan-out CNOT from qubit zero to target `index`. -/
-private def fanoutGate {n : Nat} (index : Nat)
+/-- One fan-out CNOT, public so resource proofs can reuse this exact constructor. -/
+def fanoutGate {n : Nat} (index : Nat)
     (positive : 0 < index) (inRange : index < n) : Gate n :=
   .cnot ⟨0, by omega⟩ ⟨index, inRange⟩ (by
     -- A positive target index cannot denote the control qubit at index zero.

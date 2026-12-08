@@ -6,6 +6,9 @@ import QuantumValidation.GeneralProperties
 import QuantumValidation.GeneralUnitarity
 import QuantumValidation.Transpilation
 import QuantumValidation.ParametricGhz
+import QuantumValidation.Resources
+import QuantumValidation.GhzResources
+import QuantumValidation.ResourceTests
 import QuantumValidation.GeneratedBell
 import QuantumValidation.GeneratedGhz3
 import QuantumValidation.GeneratedDj2Constant
